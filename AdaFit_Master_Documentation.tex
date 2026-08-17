@@ -1,0 +1,441 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{setspace}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{url}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  urlcolor=blue!60!black,
+  citecolor=blue!60!black,
+  pdftitle={AdaFit Master System Documentation},
+  pdfauthor={AdaFit Engineering Documentation},
+  pdfsubject={Frontend + Backend Master Documentation}
+}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\onehalfspacing
+
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{AdaFit Master Documentation}
+\rhead{\thepage}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  backgroundcolor=\color{gray!5},
+  columns=fullflexible
+}
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  {\scshape\LARGE AdaFit Project \par}
+  \vspace{1.5cm}
+  {\huge\bfseries Master System Documentation\par}
+  \vspace{0.8cm}
+  {\Large Frontend (\texttt{anonymousdil/adafit-frontend}) + Backend Integration View\par}
+  \vspace{1.5cm}
+
+  \begin{minipage}{0.9\textwidth}
+    \small
+    \textbf{Document Purpose:} Provide a single, compile-ready technical reference that combines verified frontend implementation evidence with backend architecture and API behavior from the supplied AdaFit backend documentation context, so the full system can be understood as one platform.
+
+    \vspace{0.5cm}
+    \textbf{Scope:}
+    \begin{itemize}[leftmargin=1.2em]
+      \item Frontend architecture, runtime flow, routing, provider layer, UI stack, build and deployment assumptions.
+      \item Frontend-to-backend communication boundaries and request/response patterns observable in the repository.
+      \item System-level alignment with backend agent pipeline context described for AdaFit.
+    \end{itemize}
+
+    \textbf{Evidence Basis:} This document uses directly observed repository artifacts (source files and metadata) plus explicitly stated backend documentation context provided with this task. Where implementation is not directly visible, statements are labeled as inference or assumption.
+  \end{minipage}
+
+  \vfill
+  {\large Version 1.0\par}
+  {\large \today\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Project Overview}
+
+AdaFit is a context-aware AI fitness coaching system. The frontend repository presents a modern React application that drives user interaction for daily coaching, workout and diet guidance, progress tracking, and profile-driven personalization. The backend (as referenced by the accompanying backend documentation context) provides agentic reasoning and API endpoints consumed by the frontend to produce adaptive recommendations.
+
+From the frontend README and source composition, the product direction is clear: instead of static fitness templates, AdaFit assembles recommendations from user profile, daily readiness signals, and iterative conversational feedback. The app presents this through dashboard views, protected experience flows, and global AI chat surfaces.
+
+\subsection{System Intent}
+
+At a master-system level, AdaFit combines:
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Context acquisition} (profile, mood, sleep, hydration, goals, constraints),
+  \item \textbf{Reasoning and planning} (agent/backend-generated guidance),
+  \item \textbf{Action delivery} (workouts, diet suggestions, progress habits),
+  \item \textbf{Feedback loop} (chat interactions and daily progression metrics).
+\end{itemize}
+
+The frontend implements the interaction and orchestration layer, while backend services provide intelligent responses and potentially persistent domain logic beyond local browser storage.
+
+\section{Technology Stack}
+
+\subsection{Frontend Runtime and Build}
+
+Based on \texttt{package.json}, \texttt{vite.config.ts}, and TypeScript configuration:
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Core}: Vite + React 18 + TypeScript.
+  \item \textbf{Routing}: React Router DOM v6.
+  \item \textbf{UI Framework}: Material UI (MUI) with Emotion styling.
+  \item \textbf{Visualization}: Recharts.
+  \item \textbf{Form/Validation Ecosystem Available}: React Hook Form, Zod, resolver package (availability confirmed via dependencies).
+  \item \textbf{Utility/UI Ecosystem Available}: Radix primitives, shadcn-style config metadata, Tailwind-related packages, lucide-react icons.
+  \item \textbf{Tooling}: ESLint (flat config), TypeScript compiler projects, Vite SWC React plugin.
+\end{itemize}
+
+\subsection{Backend-Related Technology Context}
+
+The repository and README indicate backend integration with an AI coaching pipeline and REST-style API usage. Observed frontend API calls target \texttt{http://localhost:8000/api} by default, including chat and workout-oriented endpoints. In the master architecture, this corresponds to a backend service responsible for agent orchestration and decision outputs.
+
+\section{Frontend Architecture and Runtime Flow}
+
+\subsection{Application Bootstrap and Provider Composition}
+
+The frontend runtime entrypoint is \texttt{src/main.tsx}. It composes providers in this order:
+
+\begin{lstlisting}
+<BrowserRouter>
+  <CustomThemeProvider>
+    <AuthProvider>
+      <ProfileProvider>
+        <AppDataProvider>
+          <App />
+        </AppDataProvider>
+      </ProfileProvider>
+    </AuthProvider>
+  </CustomThemeProvider>
+</BrowserRouter>
+\end{lstlisting}
+
+This ordering establishes global capabilities:
+\begin{itemize}[leftmargin=1.2em]
+  \item Router access for all screens.
+  \item Theme mode and MUI theme tokens available app-wide.
+  \item Authentication state available before protected-route evaluation.
+  \item Profile context accessible by pages and chat interactions.
+  \item Application data context for generated workout/meal data and dashboard history.
+\end{itemize}
+
+\subsection{Top-Level Runtime Flow}
+
+A typical authenticated runtime path:
+\begin{enumerate}[leftmargin=1.3em]
+  \item User enters through public routes (home/auth).
+  \item Authentication state is established in \texttt{AuthContext} and persisted to localStorage.
+  \item Protected route wrapper enforces access control and redirects unauthenticated users.
+  \item User profile and app data providers hydrate from local defaults/persistence.
+  \item Pages invoke data generation/chat APIs, updating context state and UI components.
+  \item Main layout renders navigation, footer, and global floating chat panel.
+\end{enumerate}
+
+\section{Routing and Protected Routes}
+
+Routes are declared in \texttt{src/App.tsx} under \texttt{MainLayout}. Observed route map:
+
+\begin{longtable}{p{0.25\textwidth}p{0.3\textwidth}p{0.35\textwidth}}
+\toprule
+\textbf{Path} & \textbf{Access} & \textbf{Screen} \\
+\midrule
+\texttt{/} & Public & HomePage \\
+\texttt{/auth} & Public & AuthPage \\
+\texttt{/today} & Protected & TodayPage \\
+\texttt{/workout} & Protected & WorkoutPage \\
+\texttt{/dashboard} & Protected & DashboardPage \\
+\texttt{/diet} & Protected & DietPage \\
+\texttt{/progress} & Protected & ProgressPage \\
+\texttt{/profile} & Protected & ProfileDashboard \\
+\texttt{/profile/setup} & Protected & ProfileWizard \\
+\texttt{/workouts} & Protected & WorkoutBuilderPage \\
+\texttt{*} & Fallback & HomePage \\
+\bottomrule
+\end{longtable}
+
+\subsection{Route Guard Behavior}
+
+\texttt{ProtectedRoute} checks \texttt{isAuthenticated} from \texttt{AuthContext}. If false, it redirects to \texttt{/auth} and passes route state including origin and a user-facing message. This allows clean separation between route policy and UI presentation.
+
+\section{State Management and Providers}
+
+\subsection{AuthProvider}
+
+\texttt{src/context/AuthContext.tsx} stores:
+\begin{itemize}[leftmargin=1.2em]
+  \item \texttt{isAuthenticated}
+  \item \texttt{user}
+\end{itemize}
+with actions \texttt{login}, \texttt{logout}, and \texttt{updateUser}. State persists in localStorage key \texttt{adafit\_auth}. Current implementation uses a mock login user object, indicating a frontend-first flow with backend auth integration likely pending or abstracted.
+
+\subsection{ProfileProvider}
+
+\texttt{src/context/ProfileContext.tsx} contains structured profile domains:
+\begin{itemize}[leftmargin=1.2em]
+  \item basic info,
+  \item fitness profile,
+  \item equipment,
+  \item health constraints,
+  \item nutrition preferences,
+  \item schedule preferences,
+  \item onboarding completion flag.
+\end{itemize}
+
+The provider deep-merges persisted profile values with defaults to preserve compatibility as fields evolve. Data persists in localStorage key \texttt{adafit\_profile}.
+
+\subsection{AppDataProvider}
+
+\texttt{src/context/AppDataContext.tsx} manages generated content and dashboard-supporting data:
+\begin{itemize}[leftmargin=1.2em]
+  \item latest workout plan,
+  \item latest diet plan,
+  \item loading/error status,
+  \item dashboard stats and progress history.
+\end{itemize}
+
+Current behavior is mock-driven (simulated latency and mock payloads), which supports frontend interaction testing independent of backend readiness.
+
+\subsection{Theme Provider}
+
+\texttt{CustomThemeProvider} wraps MUI \texttt{ThemeProvider} and \texttt{CssBaseline}. Theme mode (light/dark) persists in \texttt{adafit\_theme\_mode}. Token generation is centralized in \texttt{src/theme.ts}, including palette, typography, and component style overrides.
+
+\section{UI and Design System}
+
+\subsection{Observed UI Strategy}
+
+The codebase combines:
+\begin{itemize}[leftmargin=1.2em]
+  \item MUI component-driven layout and visual primitives,
+  \item iconography from MUI Icons and lucide-react,
+  \item Recharts for visual analytics,
+  \item utility-first ecosystem metadata (Tailwind/shadcn config entries in \texttt{components.json}).
+\end{itemize}
+
+\texttt{MainLayout.tsx} demonstrates the primary shell pattern: sticky app bar, responsive navigation (desktop + drawer), route outlet, footer, and always-available floating chat assistant.
+
+\subsection{Design and Responsiveness}
+
+Observed design characteristics include:
+\begin{itemize}[leftmargin=1.2em]
+  \item dark/light adaptive palette,
+  \item motion/transitions and gradient accents,
+  \item responsive navigation behavior,
+  \item card-centric dashboard composition,
+  \item emphasis on readability and contextual visual hierarchy.
+\end{itemize}
+
+\section{Backend Integration and Data Flow}
+
+\subsection{Observed API Surfaces}
+
+The frontend exposes two main API integration paths:
+\begin{enumerate}[leftmargin=1.3em]
+  \item \textbf{Chat endpoint} via \texttt{src/services/api.ts}: POST to \texttt{/api/today/} with \texttt{AgentRequest}, receiving \texttt{AgentResponse}.
+  \item \textbf{Workout plan API abstraction} via \texttt{src/api/workoutApi.ts}: configurable base URL from \texttt{VITE\_API\_URL}, with current mock toggle enabled and optional real POST to \texttt{/workout-plan}; includes \texttt{/health} check function.
+\end{enumerate}
+
+\subsection{Runtime Data Flow with Backend Agent Behavior}
+
+Aligned with provided backend context and frontend evidence, end-to-end flow is:
+\begin{enumerate}[leftmargin=1.3em]
+  \item Frontend gathers context (profile + daily self-report + chat message).
+  \item Request payload is sent to backend coaching endpoint.
+  \item Backend agent pipeline (context/planner/habit/motivation behavior as documented in project context) derives response.
+  \item Frontend receives conversational response and optional action/data hints.
+  \item Frontend triggers local plan generation handlers or displays backend-driven guidance.
+\end{enumerate}
+
+\subsection{Contract and Coupling Notes}
+
+From observed types, \texttt{AgentResponse} is intentionally flexible (optional \texttt{actions} and generic \texttt{data} object). This allows backend evolution but requires strict versioning discipline in production to avoid contract drift.
+
+\section{Installation, Running, and Build Steps}
+
+\subsection{Prerequisites}
+\begin{itemize}[leftmargin=1.2em]
+  \item Node.js (modern LTS recommended)
+  \item npm
+\end{itemize}
+
+\subsection{Commands}
+
+\begin{lstlisting}
+npm install
+npm run dev
+npm run build
+npm run preview
+npm run lint
+\end{lstlisting}
+
+\subsection{Development Server Behavior}
+
+From \texttt{vite.config.ts}:
+\begin{itemize}[leftmargin=1.2em]
+  \item Host: \texttt{::}
+  \item Port: \texttt{8080}
+  \item Alias: \texttt{@ -> ./src}
+\end{itemize}
+
+Default backend API base is \texttt{http://localhost:8000/api} unless overridden (workout API module supports \texttt{VITE\_API\_URL}).
+
+\section{Deployment Notes}
+
+\subsection{Frontend Deployment Assumptions}
+
+Given Vite + SPA routing + mixed local/mock state, production deployment should include:
+\begin{itemize}[leftmargin=1.2em]
+  \item static hosting for built assets,
+  \item rewrite/fallback to \texttt{index.html} for client-side routes,
+  \item environment-driven API URL injection,
+  \item HTTPS and CORS alignment with backend origin.
+\end{itemize}
+
+\subsection{System Deployment Alignment}
+
+At system level, frontend and backend deployments should agree on:
+\begin{itemize}[leftmargin=1.2em]
+  \item API versioning and endpoint contracts,
+  \item auth strategy (currently mock-oriented in frontend auth context),
+  \item data persistence authority (browser-local vs backend canonical storage),
+  \item observability for AI recommendation traceability and failures.
+\end{itemize}
+
+\section{Troubleshooting and Future Enhancements}
+
+\subsection{Troubleshooting Guide}
+
+\begin{longtable}{p{0.34\textwidth}p{0.3\textwidth}p{0.3\textwidth}}
+\toprule
+\textbf{Symptom} & \textbf{Likely Cause} & \textbf{Recommended Action} \\
+\midrule
+Protected pages redirect to auth & \texttt{isAuthenticated} false in local state & Complete login flow; inspect localStorage key \texttt{adafit\_auth} \\
+Chat replies fail with connection error & Backend unavailable or wrong API base URL & Verify backend service at \texttt{/api/today/}; check host/port and CORS \\
+Workout API mismatch in environments & Mock toggle or endpoint divergence & Align \texttt{USE\_MOCK} and deploy-time \texttt{VITE\_API\_URL} configuration \\
+Theme not persisting & localStorage write/read issue & Verify \texttt{adafit\_theme\_mode} and browser storage permissions \\
+Inconsistent plan behavior across pages & Mixed mock and backend-driven data paths & Standardize source-of-truth strategy for generated plans \\
+\bottomrule
+\end{longtable}
+
+\subsection{Priority Enhancements}
+
+\begin{enumerate}[leftmargin=1.3em]
+  \item Replace mock authentication with backend identity and token lifecycle.
+  \item Unify API layer (today chat + workout planning) under versioned typed clients.
+  \item Migrate local persistence to backend-backed user state where required.
+  \item Add end-to-end contract tests for agent response schema and action handling.
+  \item Consolidate design-system implementation (MUI + utility stack) to reduce maintenance ambiguity.
+\end{enumerate}
+
+\section{Appendix A: Repository File Structure (Observed)}
+
+\begin{lstlisting}
+adafit-frontend/
+  README.md
+  package.json
+  vite.config.ts
+  components.json
+  eslint.config.js
+  tsconfig*.json
+  public/
+    favicon.png
+    placeholder.svg
+    robots.txt
+  src/
+    main.tsx
+    App.tsx
+    theme.ts
+    index.css
+    api/
+      index.ts
+      workoutApi.ts
+    services/
+      api.ts
+    context/
+      AuthContext.tsx
+      ProfileContext.tsx
+      AppDataContext.tsx
+      ThemeContext.tsx
+    layouts/
+      MainLayout.tsx
+      LayoutShell.tsx
+    pages/
+      HomePage.tsx
+      AuthPage.tsx
+      TodayPage.tsx
+      WorkoutPage.tsx
+      DashboardPage.tsx
+      DietPage.tsx
+      ProgressPage.tsx
+      ProfileDashboard.tsx
+      ProfileWizard.tsx
+      WorkoutBuilderPage.tsx
+      ...
+    components/
+      ProtectedRoute.tsx
+      FloatingChatPanel.tsx
+      WorkoutResultsPanel.tsx
+      ...
+    hooks/
+      useWorkoutForm.ts
+      use-mobile.tsx
+      use-toast.ts
+    types/
+      index.ts
+      api.ts
+    utils/
+      index.ts
+\end{lstlisting}
+
+\section{Appendix B: Evidence and Inference Boundary}
+
+\textbf{Directly verified in repository:}
+\begin{itemize}[leftmargin=1.2em]
+  \item Provider hierarchy, route definitions, protected route enforcement.
+  \item Local persistence keys and state structures.
+  \item API endpoint usage and mock-vs-real integration scaffolding.
+  \item Build/lint scripts, Vite config, and path aliasing.
+\end{itemize}
+
+\textbf{Integrated from provided backend documentation context:}
+\begin{itemize}[leftmargin=1.2em]
+  \item Master-system framing with backend AI agent orchestration.
+  \item End-to-end recommendation pipeline interpretation at architectural level.
+\end{itemize}
+
+\textbf{Explicit assumptions (not over-asserted as verified implementation):}
+\begin{itemize}[leftmargin=1.2em]
+  \item Production deployment topology details beyond repository config.
+  \item Exact backend internal class/module implementations not present in this frontend repository.
+\end{itemize}
+
+\vspace{0.5cm}
+\textit{End of Document}
+
+\end{document}
